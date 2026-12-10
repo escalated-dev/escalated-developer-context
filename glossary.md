@@ -48,9 +48,21 @@ For the "why" behind a term, follow the link into `domain-model/`.
 
 **Signed Reply-To** — `reply+{id}.{hmac8}@{replyDomain}`. HMAC-SHA256 truncated to 8 chars keyed by `inboundReplySecret`. Verified timing-safely on inbound.
 
-**Inbound routing chain** — 5-priority resolution for matching an inbound email to a ticket: (1) `In-Reply-To` header → our Message-ID, (2) `References` header → our Message-ID, (3) signed Reply-To address, (4) subject `[TK-XXX]` reference, (5) legacy `InboundEmail.message_id` lookup. With an inbound secret configured only (3) counts. A match posts only when the sender is the ticket's requester, and never as staff. See [email-threading](domain-model/email-threading.md).
+**Inbound routing chain** — 5-priority resolution for matching an inbound email to a ticket: (1) `In-Reply-To` header → our Message-ID, (2) `References` header → our Message-ID, (3) signed Reply-To address, (4) subject `[TK-XXX]` reference, (5) legacy `InboundEmail.message_id` lookup. With an inbound secret configured only (3) counts. A match posts only when the sender is the ticket's requester, and never as staff, except through the agent reply address below. See [email-threading](domain-model/email-threading.md).
+
+**Agent reply address** — `reply+{ticketId}.a{userId}.{mac}@{replyDomain}`, set on notifications to agents when agent email replies are enabled. Binds the ticket to one agent so their emailed reply can post as them after sender checks. See [ADR 2026-12-10](decisions/2026-12-10-agent-replies-by-email.md).
 
 **Provider parser** — framework-agnostic interface that adapts Postmark / Mailgun / SES webhooks into a common `InboundMessage` DTO. The router operates on that DTO.
+
+## AI
+
+**AI assist** — optional in-app help for agents: suggest a reply draft, summarize a ticket, rewrite composer text. Uses an admin-configured provider connection; never sends anything itself. Off by default. See [ai-assist-and-mcp](domain-model/ai-assist-and-mcp.md).
+
+**Provider connection** — an admin-managed `escalated_ai_connections` row: driver (`openai_compatible` or `anthropic`), base URL, encrypted key, model.
+
+**MCP server** — optional endpoint at `{api prefix}/mcp` that lets an agent's own AI assistant (Claude, Cursor and other MCP clients) read and work tickets as that agent, using a staff API token. Off by default.
+
+**AI assistant** — the user's own tool (Claude Code, Claude Desktop, Cursor) connected over MCP. Never called an "agent": in Escalated an agent is a person.
 
 ## Newsletter system
 
