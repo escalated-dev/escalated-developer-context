@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted.
+Accepted. Laravel (`escalated-laravel` #347 and #346) and the shared frontend (`escalated` #281 and
+#280) are the port-of-record, and all eleven backends have both features open as PRs; see
+[Implementation status](../domain-model/ai-assist-and-mcp.md#implementation-status).
 
 ## Context
 
@@ -31,7 +33,9 @@ that makes sense, and every backend framework gets the feature.
   Keys are encrypted at rest and never sent to the browser. No provider SDKs.
 - **MCP over the staff API's tokens.** Stateless Streamable HTTP at `{api prefix}/mcp`, bearer token =
   an agent staff API token. Tools act as that agent and respect ticket visibility. Customer replies over
-  MCP are off unless an admin allows them; internal notes are always allowed when MCP is on.
+  MCP are off unless an admin allows them; internal notes are always allowed when MCP is on. Tokens made
+  on the connect page are of kind `mcp` and work only on the MCP endpoint (and, in Laravel, to revoke
+  themselves), so an assistant cannot use one to get around the MCP settings through the REST API.
 - **Connecting is copy and paste.** A "Connect an AI assistant" page creates a token, shows it once, and
   offers a ready prompt for Claude Code (which runs `claude mcp add`), a Claude Desktop config
   (`mcp-remote`), and a generic `mcp.json` snippet. Web connectors that require OAuth (claude.ai,
@@ -47,8 +51,11 @@ The specifics (setting keys, routes, payloads, tool names) are in
   settings keys, the agent and admin routes, and the MCP endpoint. Ports follow Laravel's tests.
 - The shared frontend adds an admin settings page, composer and sidebar actions, and the connect page;
   their page names join the page contract.
-- Backends without a staff API token model need one before they can offer MCP.
+- Staff API tokens carry a kind (`mcp`); backends that had no such field add it as an additive column.
 - Usage logs store metadata only unless an admin opts in to storing content.
+- A few per-backend differences are accepted (no MCP token self-revoke where there is no revoke route,
+  an MCP rate limit of its own where there is no staff API limit, wp-admin screens on WordPress); they
+  are listed in the domain-model doc.
 
 ## Alternatives considered
 

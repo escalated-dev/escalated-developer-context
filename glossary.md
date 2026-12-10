@@ -50,7 +50,11 @@ For the "why" behind a term, follow the link into `domain-model/`.
 
 **Inbound routing chain** — 5-priority resolution for matching an inbound email to a ticket: (1) `In-Reply-To` header → our Message-ID, (2) `References` header → our Message-ID, (3) signed Reply-To address, (4) subject `[TK-XXX]` reference, (5) legacy `InboundEmail.message_id` lookup. With an inbound secret configured only (3) counts. A match posts only when the sender is the ticket's requester, and never as staff, except through the agent reply address below. See [email-threading](domain-model/email-threading.md).
 
-**Agent reply address** — `reply+{ticketId}.a{userId}.{mac}@{replyDomain}`, set on notifications to agents when agent email replies are enabled. Binds the ticket to one agent so their emailed reply can post as them after sender checks. See [ADR 2026-12-10](decisions/2026-12-10-agent-replies-by-email.md).
+**Agent reply address** — `reply+{ticketId}.a{userId}.{mac16}@{replyDomain}`, where `mac16` is the first 16 hex characters of HMAC-SHA256 over `{ticketId}|{userId}|agent`. Set on notifications to staff who are not the requester while `agent_replies_enabled` is on (off by default). Binds the ticket to one agent so their emailed reply can post as them after the `From`, access and sender checks; a failed check rejects the message and never opens a ticket. See [ADR 2026-12-10](decisions/2026-12-10-agent-replies-by-email.md).
+
+**Trusted authserv-id** — the name at the start of an `Authentication-Results` header, identifying the mail server that wrote it. Agent email replies count that header only when its authserv-id is in the admin's `agent_replies_trusted_authserv_ids` list; with the list empty, header results are ignored and the reply is rejected as `authentication_not_configured`. SES receipt verdicts do not need it.
+
+**Ticket notification switches** — `notify_agents_by_email` and `notify_requesters_by_email`, both off by default, in backends that did not send ticket email before (NestJS, AdonisJS, Symfony, Spring). They gate the new mail so upgraded installs do not start emailing people. Internal notes are never emailed by ticket notification mail.
 
 **Provider parser** — framework-agnostic interface that adapts Postmark / Mailgun / SES webhooks into a common `InboundMessage` DTO. The router operates on that DTO.
 
@@ -60,7 +64,7 @@ For the "why" behind a term, follow the link into `domain-model/`.
 
 **Provider connection** — an admin-managed `escalated_ai_connections` row: driver (`openai_compatible` or `anthropic`), base URL, encrypted key, model.
 
-**MCP server** — optional endpoint at `{api prefix}/mcp` that lets an agent's own AI assistant (Claude, Cursor and other MCP clients) read and work tickets as that agent, using a staff API token. Off by default.
+**MCP server** — optional endpoint at `{api prefix}/mcp` that lets an agent's own AI assistant (Claude, Cursor and other MCP clients) read and work tickets as that agent, using a staff API token of kind `mcp` that the REST API refuses. Off by default (`mcp_enabled`).
 
 **AI assistant** — the user's own tool (Claude Code, Claude Desktop, Cursor) connected over MCP. Never called an "agent": in Escalated an agent is a person.
 
