@@ -55,8 +55,12 @@ Paths 1, 2, 4 and 5 are built from values anyone can guess or copy: Message-IDs 
 Matching a thread is not enough to post on it. After a ticket is found:
 
 1. **The sender must be the ticket's requester.** The `From` address, compared case-insensitively, must equal the ticket's guest email or the requester's email. Anyone else — a stranger quoting a reference, a forwarded copy, a CC'd party — gets a new ticket of their own. Their mail is never dropped silently and never reopens the matched ticket.
-2. **The author comes from the ticket, not the header.** A matching sender posts as the requester (the requester user, or a guest reply). Staff identity is never derived from `From`, which is unauthenticated: an email naming an agent's address is not treated as that agent. Agents reply in the app. Until a per-agent signed reply address exists, agent email replies become new tickets.
-3. **Only an accepted reply reopens** a resolved or closed ticket.
+2. **The author comes from the ticket, not the header.** A matching sender posts as the requester (the requester user, or a guest reply). Staff identity is never derived from `From`, which is unauthenticated: an email naming an agent's address is not treated as that agent. A staff member who writes to the ticket's own address still gets a new ticket. The one exception is the agent reply address below.
+3. **Only an accepted reply reopens** a resolved or closed ticket, and then as `reopen_on_requester_reply` / `reopen_on_agent_reply` say (`always`, `resolved_only` or `never`).
+
+### Agent reply address
+
+When agent email replies are on (`agent_replies_enabled`, off by default), notifications to staff who are not the requester carry `reply+{ticketId}.a{userId}.{mac16}@{replyDomain}`, with `mac16` the first 16 hex characters of HMAC-SHA256 over `{ticketId}|{userId}|agent`. Mail to that address posts as that agent only after the address verifies, `From` matches the agent's stored email, the agent can still see the ticket, and sender authentication passes. A failed check rejects the message: it never opens a ticket. Full rules: [ADR 2026-12-10](../decisions/2026-12-10-agent-replies-by-email.md).
 
 `From` can still be forged for the requester's own address, so hosts should also have their inbound provider enforce SPF/DKIM/DMARC. The signed Reply-To keeps a forged requester reply from landing on a ticket the forger never received mail about.
 
@@ -67,7 +71,7 @@ Matching a thread is not enough to post on it. After a ticket is found:
 - **No DB lookup on the critical outbound path.** Message-ID is deterministic from `ticketId`, so outbound is O(1).
 - **HMAC signature prevents spoofing.** An attacker can't fabricate a reply-to address for an arbitrary ticket without the secret.
 - **A thread match is not an identity.** Message-IDs and references are guessable, so the requester check and the author rule above decide whether a matched email may post.
-- **Mail is never lost.** Anything that is not an accepted reply becomes a new ticket, so a stripped header or rewritten address costs threading, not the message.
+- **Mail is never lost.** Anything that is not an accepted reply becomes a new ticket, so a stripped header or rewritten address costs threading, not the message. Mail to an agent reply address is the exception: a failed check is rejected and recorded (or logged), and the agent is told.
 
 ---
 
