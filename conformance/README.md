@@ -62,6 +62,30 @@ The tests check that the first code gives a token with abilities `["agent"]` and
 
 `npm run typecheck` checks the TypeScript without calling anything.
 
+## Inbound mail conformance
+
+Run `npm run test:mail` against a disposable test install with synchronous
+processing and outbound mail captured locally. This suite creates a ticket.
+Use a fresh database with no concurrent writers. Leave agent replies off,
+enable the Postmark adapter, and give the test agent visibility of every
+new ticket. The sender is `customer@conformance.test`. The suite sends
+fixtures directly to the local webhook and uses the staff API to count
+tickets after each delivery. No provider account is needed.
+
+Set `ESCALATED_CONFORMANCE_URL` and `ESCALATED_CONFORMANCE_TOKEN` as above.
+Set `ESCALATED_CONFORMANCE_POSTMARK_PATH` to the webhook path on the same
+origin (for example `/support/inbound/postmark`) and
+`ESCALATED_CONFORMANCE_POSTMARK_TOKEN` to a temporary webhook token for
+the install. The webhook receives only the Postmark header. The agent
+token is used only for the staff API.
+
+The first case requires one new ticket on the first ordinary delivery
+and no additional ticket on retry. The remaining cases require a 2xx
+response and no new ticket for a reserved agent address in the provider
+recipient, `To`, `Delivered-To` or `X-Original-To`, including on retry.
+Keep the native service tests for reply counts, rejection reasons and
+notification delivery.
+
 ## What a failure looks like
 
 - URL unreachable: one failure in `00-meta` that names the URL, for example `Could not connect to http://127.0.0.1:9/meta: ...`.
