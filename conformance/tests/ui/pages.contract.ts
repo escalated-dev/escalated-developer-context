@@ -4,6 +4,7 @@ import { api, env } from '../../src';
 
 const prefix = process.env.ESCALATED_CONFORMANCE_WEB_PREFIX ?? '/support';
 const session = process.env.ESCALATED_CONFORMANCE_WEB_SESSION;
+const version = process.env.ESCALATED_CONFORMANCE_INERTIA_VERSION;
 const manifest = process.env.ESCALATED_CONFORMANCE_PAGES;
 let pages: Record<string, { props: string[]; required: string[] }>;
 let connect: URL;
@@ -28,7 +29,12 @@ beforeAll(async () => {
 
 async function page(path: string, name: string) {
   const response = await fetch(sameOrigin(path), {
-    headers: { Accept: 'text/html, application/xhtml+xml', 'X-Inertia': 'true', Cookie: session! },
+    headers: {
+      Accept: 'text/html, application/xhtml+xml',
+      'X-Inertia': 'true',
+      ...(version ? { 'X-Inertia-Version': version } : {}),
+      Cookie: session!,
+    },
     redirect: 'manual',
   });
   expect(response.status, name).toBe(200);
