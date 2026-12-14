@@ -114,6 +114,7 @@ Use a fresh admin account with agent access. Pass the following values.
 |---|---|
 | `ESCALATED_CONFORMANCE_WEB_SESSION` | Cookie header from the test session, kept in memory and masked in CI |
 | `ESCALATED_CONFORMANCE_WEB_PREFIX` | Web route prefix, default `/support` |
+| `ESCALATED_CONFORMANCE_INERTIA_VERSION` | For hosts with versioned assets, send the same asset version as the signed-in browser. A mismatch results in HTTP 409. |
 | `ESCALATED_CONFORMANCE_PAGES` | Absolute path to the frontend package's published `pages.json` or its checked-in copy |
 
 The tests read the Inertia page responses, verify component names and required
