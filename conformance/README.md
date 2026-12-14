@@ -76,8 +76,15 @@ Set `ESCALATED_CONFORMANCE_URL` and `ESCALATED_CONFORMANCE_TOKEN` as above.
 Set `ESCALATED_CONFORMANCE_POSTMARK_PATH` to the webhook path on the same
 origin (for example `/support/inbound/postmark`) and
 `ESCALATED_CONFORMANCE_POSTMARK_TOKEN` to a temporary webhook token for
-the install. The webhook receives only the Postmark header. The agent
-token is used only for the staff API.
+the install. Set `ESCALATED_CONFORMANCE_POSTMARK_AUTH` to the adapter's credential format.
+The webhook receives one credential. The agent token is used only for the staff API.
+
+| Mode | Webhook authentication |
+|---|---|
+| `postmark` (default) | X-Postmark-Token |
+| `postmark-inbound` | X-Postmark-Inbound-Token |
+| `inbound-secret` | X-Escalated-Inbound-Secret |
+| `basic` | HTTP Basic, username postmark and the temporary token as password |
 
 The first case requires one new ticket on the first ordinary delivery
 and no additional ticket on retry. The remaining cases require a 2xx
@@ -85,6 +92,37 @@ response and no new ticket for a reserved agent address in the provider
 recipient, `To`, `Delivered-To` or `X-Original-To`, including on retry.
 Keep the native service tests for reply counts, rejection reasons and
 notification delivery.
+
+## MCP and staff permissions
+
+Run `npm run test:mcp` with MCP enabled, ticket updates on, customer replies
+off and a full agent in the test database. Set `ESCALATED_CONFORMANCE_MCP_TOKEN`
+to a separate token of kind `mcp` issued to the agent. Its default endpoint
+is `/mcp` under the API base. Override `ESCALATED_CONFORMANCE_MCP_PATH` if needed.
+
+The tests require authentication, reject this token on staff REST, check
+protocol negotiation and the tool schemas, compare a visible ticket across
+REST and MCP, and check the opening message. They call the disabled reply
+tool directly and expect an error. No external assistant or provider is involved.
+
+## Shared frontend pages
+
+Run `npm run test:ui` against the same disposable install with AI assist off.
+Use a fresh admin account with agent access. Pass the following values.
+
+| Variable | Meaning |
+|---|---|
+| `ESCALATED_CONFORMANCE_WEB_SESSION` | Cookie header from the test session, kept in memory and masked in CI |
+| `ESCALATED_CONFORMANCE_WEB_PREFIX` | Web route prefix, default `/support` |
+| `ESCALATED_CONFORMANCE_PAGES` | Absolute path to the frontend package's published `pages.json` or its checked-in copy |
+
+The tests read the Inertia page responses, verify component names and required
+props against the manifest and check the AI assist and MCP settings. They
+open the advertised extension URL, check the consent buttons and framing
+headers, and inspect both connection management pages. The client refuses
+cross-origin URLs and does not follow redirects. WordPress uses native
+wp-admin forms and needs its own browser checks. Keep the browser save and
+reload tests and native permission tests alongside the HTTP checks.
 
 ## What a failure looks like
 
