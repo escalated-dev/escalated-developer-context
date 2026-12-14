@@ -112,9 +112,10 @@ sends the `notifyAgentsByEmail` / `notifyRequestersByEmail` props (`escalated` #
 
 ### Allowed differences between backends
 
-- A backend with no inbound email table (Go, Phoenix, Symfony, Spring) logs the rejection and returns
-  the reason in the webhook response instead of storing it. .NET keeps the row with status `rejected` and
-  returns the reason the same way. None of them adds a table for this.
+- Go, Phoenix, Symfony and Spring log rejections and return the reason in the webhook response.
+  These ports now keep a delivery receipt to recognize repeated messages across processes.
+  .NET stores a delivery key on the original inbound row and retains the retry history.
+  A repeated delivery must never create another ticket or reply.
 - A reopen default may keep the backend's earlier behaviour to stay backwards compatible. NestJS has
   never reopened a ticket on an emailed requester reply, so `reopen_on_requester_reply` defaults to
   `never` there.

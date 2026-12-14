@@ -37,3 +37,6 @@ jobs:
       - name: Typecheck conformance suite
         working-directory: conformance
         run: npm ci && npm run typecheck
+      - name: Check inbound adapter credentials
+        working-directory: conformance
+        run: npm run test:mail -- credentials

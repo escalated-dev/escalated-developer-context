@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, expect, it } from 'vitest';
 import { api } from '../../src/client';
 import { env } from '../../src/env';
+import { webhookHeaders } from '../../src/webhook';
 
 // Use an isolated, synchronous fixture with agent replies off and an agent
 // who can see all new tickets. No SMTP connection or provider account is used.
@@ -44,7 +45,10 @@ async function deliver(payload: ReturnType<typeof email>) {
   const response = await fetch(new URL(postmarkPath!, env().baseUrl), {
     method: 'POST',
     redirect: 'error',
-    headers: { 'Content-Type': 'application/json', 'X-Postmark-Token': token! },
+    headers: {
+      'Content-Type': 'application/json',
+      ...webhookHeaders(process.env.ESCALATED_CONFORMANCE_POSTMARK_AUTH ?? 'postmark', token!),
+    },
     body: JSON.stringify(payload),
   });
   await response.arrayBuffer();

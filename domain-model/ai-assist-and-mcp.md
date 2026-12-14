@@ -168,6 +168,12 @@ need the staff REST API to be enabled.
 `tools/list` shows only the tools the settings allow and, while roles and permissions is on, that the
 agent has permission for.
 
+When the roles feature is off, apply the host's ticket policy to staff REST and MCP
+actions. Hosts with a permissions callback can restrict the actions available to a
+staff member. A missing callback keeps the existing staff checks. A callback that
+returns no grants allows no actions. WordPress follows the agent capabilities used
+by wp-admin.
+
 | Tool | Arguments | Result | Needs |
 |---|---|---|---|
 | `list_tickets` | `status?`, `assigned_to_me?`, `unassigned?`, `department?` (name, slug or id), `search?`, `limit?` (1-50, default 20) | `{tickets, count, total, has_more}`, most recently active first, snoozed left out | `ticket.view` |
@@ -212,10 +218,10 @@ backend's equivalent field).
 
 These came up in the ports and are accepted:
 
-- **No token self-revoke where there is no revoke route.** Laravel lets an MCP token call
-  `POST {api prefix}/auth/revoke`. Backends without that route (Rails, Django, Go, Phoenix, .NET,
-  NestJS, AdonisJS, Symfony, Spring, WordPress) accept MCP tokens on the MCP endpoint only; agents
-  revoke on the connect page and admins on Admin > API Tokens.
+- **MCP token revocation.** Laravel lets an MCP token call `POST {api prefix}/auth/revoke`.
+  A port may restrict these tokens to the MCP endpoint even when it supports browser
+  extension self-revocation. Agents can revoke connections on the connect page and
+  admins can revoke them on Admin > API Tokens.
 - **Own MCP rate limit where there is no staff API limit.** Go, .NET, Symfony and Spring give the
   endpoint its own per-token limit (60 a minute by default, 429 with `Retry-After`). NestJS has neither
   a staff API limit nor one for MCP.
