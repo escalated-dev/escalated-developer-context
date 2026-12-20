@@ -15,7 +15,7 @@ import {
  * when an assertion fails. Replies and notes cannot be deleted through the API,
  * so they stay on the ticket. Backends may restrict status changes in different
  * ways, so status targets are tried in turn and a 422 with errors.status means
- * "not allowed from here". About 22 requests per run on a backend that allows
+ * "not allowed from here". About 28 requests per run on a backend that allows
  * the first candidate.
  */
 describeContract('ticket actions', () => {
@@ -104,6 +104,8 @@ describeContract('ticket actions', () => {
     expect(note, 'note missing from thread').toBeDefined();
     expect(reply.is_internal_note).toBe(false);
     expect(note.is_internal_note).toBe(true);
+    expect(reply.body).toContain(`Reply ${tag}`);
+    expect(note.body).toContain(`Note ${tag}`);
   });
 
   it('status changes, then back', async (ctx) => {
@@ -119,9 +121,11 @@ describeContract('ticket actions', () => {
       try {
         expect(res.status).toBe(200);
         expect(res.json).toMatchObject({ message: 'Status updated.', status: target });
+        expect((await current())?.status, 'persisted status').toBe(target);
       } finally {
         if (res.status === 200) {
           expect.soft(await putStatusBack(reference, target, from), `putting the status back to "${from}"`).toBe(true);
+          expect.soft((await current())?.status, 'restored status').toBe(from);
         }
       }
       return;
@@ -160,10 +164,12 @@ describeContract('ticket actions', () => {
       const res = await api('PATCH', `/tickets/${reference}/priority`, { body: { priority: target } });
       expect(res.status).toBe(200);
       expect(res.json).toMatchObject({ message: 'Priority updated.', priority: target });
+      expect((await current())?.priority, 'persisted priority').toBe(target);
     } finally {
       const back = await api('PATCH', `/tickets/${reference}/priority`, { body: { priority: snap.priority } });
       expect.soft(back.status, 'putting the priority back').toBe(200);
       expect.soft(back.json?.priority, 'putting the priority back').toBe(snap.priority);
+      expect.soft((await current())?.priority, 'restored priority').toBe(snap.priority);
     }
   });
 
@@ -175,9 +181,11 @@ describeContract('ticket actions', () => {
       const res = await api('POST', `/tickets/${reference}/assign`, { body: { agent_id: other.id } });
       expect(res.status).toBe(200);
       expect(res.json).toMatchObject({ message: 'Ticket assigned.' });
+      expect(String((await current())?.assignee?.id), 'persisted assignee').toBe(String(other.id));
     } finally {
       const back = await api('POST', `/tickets/${reference}/assign`, { body: { agent_id: originalAssignee() } });
       expect.soft(back.status, 'putting the assignee back').toBe(200);
+      expect.soft(String((await current())?.assignee?.id), 'restored assignee').toBe(String(originalAssignee()));
     }
   });
 
