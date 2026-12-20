@@ -466,7 +466,7 @@ Toggles. Answers `{message, following}` where `following` is the new state. The 
 
 ### POST /tickets/{reference}/macro
 
-Takes `{macro_id}`, the macro `id` as returned by `GET /macros`, as an integer. The macro must be shared or created by the caller, or the answer is 404. Applies the macro's actions in order. Answers `{message: "Macro \"<name>\" applied."}`.
+Takes `{macro_id}`, the macro `id` as returned by `GET /macros`, as an integer. A missing or non-integer `macro_id` is a 422. The macro must be shared or created by the caller, or the answer is 404. An unknown id is the same 404, so the answer does not reveal which private macros exist. Applies the macro's actions in order. Answers `{message: "Macro \"<name>\" applied."}`, with the macro's name in place of `<name>`, for example `Macro "Close as solved" applied.`.
 
 ### POST /tickets/{reference}/actions/{action}
 
@@ -538,4 +538,5 @@ First version. Taken from `escalated-laravel` 1.9.20 with these changes to Larav
 - `GET /tickets/{reference}` always returns `is_following` and `followers_count`. Laravel left them out.
 - `GET /tickets/{reference}` returns `sla_breached`, like the list item. Laravel's `TicketResource` leaves it out.
 - A status change the backend refuses is a 422 with `errors.status`, and setting the current status is a 200 no-op. Laravel throws `InvalidArgumentException` from `Ticket::transitionTo` (`src/Models/Ticket.php`, line 932), which answers 500. Setting the current status hits the same exception, except for `resolved`, `closed`, `reopened` and `escalated`, which Laravel routes to their own methods without checking the table.
+- `POST /tickets/{reference}/macro` answers 404 for an unknown macro, the same as for a private macro the caller cannot use. Laravel answered 422 for an unknown id, from its `exists` validation rule. The wording of the unknown-id case and of the 422 was added on 2026-12-20; the rule itself is unchanged.
 - `GET /tickets` breaks ties in the sort column by `id`. Laravel orders by the sort column alone (`src/Drivers/LocalDriver.php`, line 139), so tickets created in the same second can repeat or go missing across pages.
