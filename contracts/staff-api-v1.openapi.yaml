@@ -445,7 +445,7 @@ paths:
       tags: [Tickets]
       operationId: applyMacro
       summary: Apply a macro to a ticket
-      description: The macro must be shared or created by the caller, or the answer is 404.
+      description: The macro must be shared or created by the caller, or the answer is 404. An unknown id is the same 404. A missing or non-integer `macro_id` is a 422. Answers `Macro "<name>" applied.`
       requestBody:
         required: true
         content:

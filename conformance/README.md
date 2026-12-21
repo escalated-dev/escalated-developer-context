@@ -34,15 +34,15 @@ Each backend's CI provides this before `npm test`:
 - Two staff users: the token's owner and one other agent.
 - At least three open tickets, at least one unassigned, and at least one open ticket assigned to someone. The action tests change that ticket and put its status, priority and assignee back; the API cannot unassign, so an assigned ticket is needed for the assign test. The replies and notes they add stay on the ticket.
 - At least one department.
-- Canned responses and macros are optional. The macro test runs only when a macro exists whose actions are all `priority` or `note`; otherwise it is skipped with the reason. Status actions are left out because the suite cannot know whether the backend lets it put the status back.
+- Canned responses and macros are optional. The macro test runs only when a macro exists whose actions are all `priority` or `note`; otherwise it is skipped with the reason. It reads the ticket back to check the macro's priority and each internal note it adds, then puts the priority back. The macro 404 test uses an unknown id and needs no seed. Status actions are left out because the suite cannot know whether the backend lets it put the status back.
 
 Run it against a throwaway seed. The suite sends `DELETE /tickets/{reference}` with an agent token and expects 403; a backend that gets that wrong would delete the ticket.
 
-Request counts per run, measured against a mock that serves every feature:
+Request counts per run, for a backend that serves every feature:
 
 | Bucket | Requests | Limit |
 |---|---|---|
-| Agent token | 50 to 52 (51 with every fixture set; more only when a restore step has to retry) | 60 per minute per token |
+| Agent token | 52 to 55 (53 with every fixture set, plus 1 when the seeded ticket already has the macro's priority; more only when a restore step has to retry) | 60 per minute per token |
 | Revocable token | 2 | 60 per minute per token |
 | Token minted by the connect test | 2 | 60 per minute per token |
 | `POST /auth/exchange`, per IP | 11 (1 + 4 + 6 until the 429), at most 16 | 10 per minute per IP |
@@ -72,7 +72,7 @@ new ticket. The sender is `customer@conformance.test`. The suite sends
 fixtures directly to the local webhook and uses the staff API to count
 tickets after each delivery. No provider account is needed.
 
-Set `ESCALATED_CONFORMANCE_URL` and `ESCALATED_CONFORMANCE_TOKEN` as above.
+Set `ESCALATED_CONFORMANCE_URL` as above. Set `ESCALATED_CONFORMANCE_TOKEN` to a second agent token, kept for this suite. Do not reuse the token `npm test` ran with: that run spends about 53 of the token's 60 requests per minute, so a mail run straight after it sees 429 responses. The backends' CI seeds a separate mail token, for example `MAIL_TOKEN` or `ESCALATED_CONFORMANCE_MAIL_TOKEN`, and passes it here.
 Set `ESCALATED_CONFORMANCE_POSTMARK_PATH` to the webhook path on the same
 origin (for example `/support/inbound/postmark`) and
 `ESCALATED_CONFORMANCE_POSTMARK_TOKEN` to a temporary webhook token for

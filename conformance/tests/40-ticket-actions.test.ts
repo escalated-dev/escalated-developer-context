@@ -48,8 +48,9 @@ describeContract('ticket actions', () => {
     return false;
   }
 
-  async function restore(): Promise<void> {
-    const now = await current();
+  /** Puts status, priority and assignee back. Pass a ticket just read to save a request. */
+  async function restore(read?: any): Promise<void> {
+    const now = read ?? (await current());
     if (!now) return;
     if (now.status !== snap.status) await putStatusBack(reference, now.status, snap.status);
     if (now.priority !== snap.priority) await api('PATCH', `/tickets/${reference}/priority`, { body: { priority: snap.priority } });
@@ -137,6 +138,10 @@ describeContract('ticket actions', () => {
     const res = await setStatus(reference, snap.status);
     expect(res.status).toBe(200);
     expect(res.json).toMatchObject({ message: 'Status updated.', status: snap.status });
+    const after = await current();
+    expect(after?.status, 'status after the no-op').toBe(snap.status);
+    expect(after?.priority, 'priority after the no-op').toBe(snap.priority);
+    expect(after?.assignee?.id ?? null, 'assignee after the no-op').toEqual(snap.assignee?.id ?? null);
   });
 
   it('a transition the backend refuses is 422 with errors.status', async (ctx) => {
@@ -203,12 +208,40 @@ describeContract('ticket actions', () => {
       (m) => m.actions.length > 0 && m.actions.every((a: any) => ['priority', 'note'].includes(a.type)),
     );
     if (!safe) ctx.skip('no macro in the seed with only priority or note actions');
+    const priority: string | undefined = safe.actions.filter((a: any) => a.type === 'priority').at(-1)?.value;
+    const notes: string[] = safe.actions.filter((a: any) => a.type === 'note').map((a: any) => String(a.value));
+    // Notes with each macro note's text before the macro runs. Only this test applies a macro,
+    // and the reply and note tests add their own text, so the snapshot still counts them.
+    const matching = (replies: any[], text: string) =>
+      (replies ?? []).filter((r) => r.is_internal_note === true && String(r.body).includes(text)).length;
+    const before = notes.map((text) => matching(snap.replies, text));
+    let read: any;
     try {
+      // Move the priority away first, so the macro's priority action has something to change.
+      if (priority !== undefined && snap.priority === priority) {
+        const away = priority === 'low' ? 'high' : 'low';
+        expect((await api('PATCH', `/tickets/${reference}/priority`, { body: { priority: away } })).status).toBe(200);
+      }
       const res = await api('POST', `/tickets/${reference}/macro`, { body: { macro_id: safe.id } });
       expect(res.status).toBe(200);
-      expect(res.json.message).toContain(safe.name);
+      expect(res.json).toMatchObject({ message: `Macro "${safe.name}" applied.` });
+      read = await current();
+      if (priority !== undefined) expect(read?.priority, 'priority set by the macro').toBe(priority);
+      notes.forEach((text, i) => {
+        expect(matching(read?.replies, text), `internal note "${text}" added by the macro`).toBe(before[i] + 1);
+      });
     } finally {
-      await restore();
+      await restore(read);
     }
+  });
+
+  it('a macro the caller cannot use is 404', async (ctx) => {
+    if (!hasFeature('tickets.macro')) ctx.skip('backend does not list tickets.macro');
+    // Unknown and someone else's private macro answer alike, so an unknown id stands for both.
+    const unknown = 2147483000;
+    if (macros.some((m) => Number(m.id) === unknown)) ctx.skip(`the seed has a macro with id ${unknown}`);
+    const res = await api('POST', `/tickets/${reference}/macro`, { body: { macro_id: unknown } });
+    expect(res.status).toBe(404);
+    expectSchema('Error', res.json);
   });
 });
